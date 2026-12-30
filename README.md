@@ -128,6 +128,12 @@ Because the router exposes only a single read-only SquashFS rootfs partition and
 | Wi-Fi Admin Block (`ebtables wl0` TCP `21/22/23/80/30005`) | No (re-apply via script) | Runtime `ebtables` |
 | Strict `ip6tables` `DROP`, FlowCache Disable & CWMP Port `30005` Drop | No (re-apply via script) | Runtime kernel netfilter |
 
+> [!TIP]
+> **Full Reboot Persistence via Custom Firmware**
+> Every runtime-only control and UI modification above **can be made permanently persistent across reboots** by embedding the updated `/webs` console, `/var/hosts` sinkhole list, `telemetry_daemon.sh`, and boot-time netfilter/`ebtables`/FlowCache rules directly into a repacked SquashFS 4.0 (`shsq` / `SQLZMA457`) rootfs image with a valid `bcm_tag` v6 header and non-inverted Broadcom CRCs.
+>
+> This repository intentionally ships the **zero-risk RAM overlay** workflow because the KW58283 has only a **single rootfs flash slot** (no dual-bank fallback) and stock `httpd`/CFE checks leave almost no margin for error. Before attempting a permanent flash, read [`docs/05-custom-firmware-feasibility.md`](docs/05-custom-firmware-feasibility.md) for the 7 concrete brick traps and ensure you have a full SPI backup and hardware recovery path (UART / CH341A clip).
+
 ---
 
 ## Reusable Broadcom Tools & Quick Start
