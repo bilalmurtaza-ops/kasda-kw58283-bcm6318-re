@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>Connected Clients &amp; Bandwidth Controls</title>
+  <script>
+    (function() {
+      var t = localStorage.getItem('firewall_theme');
+      if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    })();
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { color-scheme: light; }
+    html[data-theme="dark"] { color-scheme: dark; }
+    body {
+      background: #f8fafc; color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      padding: 1.5rem; font-size: 13px; line-height: 1.5; transition: background 0.15s, color 0.15s;
+    }
+    .header-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 1rem; border-bottom: 1px solid #e2e8f0; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;
+    }
+    .header-title h2 { font-size: 1.25rem; font-weight: 700; color: #0f172a; letter-spacing: -0.3px; }
+    .header-title p { color: #64748b; font-size: 0.8rem; margin-top: 3px; }
+    .panel {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px;
+      margin-bottom: 1.25rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03); overflow: hidden;
+    }
+    .panel-header {
+      background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 0.75rem 1.25rem;
+      font-size: 0.75rem; font-weight: 700; color: #475569; text-transform: uppercase;
+      letter-spacing: 0.6px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .data-table th {
+      background: #ffffff; padding: 0.7rem 1.25rem; border-bottom: 1px solid #e2e8f0;
+      color: #64748b; font-weight: 600; font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.5px; text-align: left;
+    }
+    .data-table td { padding: 0.75rem 1.25rem; border-bottom: 1px solid #f1f5f9; color: #1e293b; vertical-align: middle; }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; color: #0f172a; }
+
+    .status-indicator { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; font-size: 12.5px; color: #0f172a; white-space: nowrap; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .dot-green { background: #16a34a; box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15); }
+    .dot-blue { background: #2563eb; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+    .count-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600;
+      color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 3px 9px; border-radius: 4px;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem;
+      border-radius: 5px; font-size: 12px; font-weight: 500; text-decoration: none; cursor: pointer;
+      border: 1px solid transparent; transition: all 0.15s ease; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .btn-default { background: #ffffff; color: #334155; border-color: #cbd5e1; }
+    .btn-default:hover { background: #f8fafc; border-color: #94a3b8; color: #0f172a; }
+    .btn-xs { padding: 3px 8px; font-size: 11px; font-weight: 500; border-radius: 4px; cursor: pointer; transition: all 0.15s; }
+    .btn-outline-danger { background: #ffffff; color: #b91c1c; border: 1px solid #fca5a5; }
+    .btn-outline-danger:hover { background: #fef2f2; border-color: #ef4444; }
+    .toast {
+      display: none; padding: 0.65rem 1rem; border-radius: 5px; font-size: 12px; font-weight: 500;
+      margin-bottom: 1rem; border: 1px solid #dcfce7; background: #f0fdf4; color: #15803d;
+    }
+
+    /* OLED Dark Mode */
+    html[data-theme="dark"] body { background: #000000; color: #f1f5f9; }
+    html[data-theme="dark"] .header-bar { border-bottom-color: #22252a; }
+    html[data-theme="dark"] .header-title h2, html[data-theme="dark"] .mono, html[data-theme="dark"] .status-indicator { color: #f8fafc; }
+    html[data-theme="dark"] .panel { background: #0a0a0c; border-color: #22252a; }
+    html[data-theme="dark"] .panel-header { background: #111215; border-bottom-color: #22252a; color: #94a3b8; }
+    html[data-theme="dark"] .data-table th { background: #0a0a0c; border-bottom-color: #22252a; color: #64748b; }
+    html[data-theme="dark"] .data-table td { border-bottom-color: #1a1c20; color: #e2e8f0; }
+    html[data-theme="dark"] .data-table tr:hover td { background: #141518; }
+    html[data-theme="dark"] .count-badge { background: #111215; color: #cbd5e1; border-color: #22252a; }
+    html[data-theme="dark"] .btn-default { background: #141518; color: #e2e8f0; border-color: #272a30; }
+    html[data-theme="dark"] .btn-outline-danger { background: transparent; color: #f87171; border-color: #4a191d; }
+    html[data-theme="dark"] .toast { background: #0d2818; color: #4ade80; border-color: #144626; }
+  </style>
+</head>
+<body>
+  <div class="header-bar">
+    <div class="header-title">
+      <h2>Connected Clients, Bandwidth &amp; Access Controls</h2>
+      <p>Active DHCP Leases &bull; 802.11n Stations &bull; Native Rate Limiting &amp; MAC Schedules</p>
+    </div>
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+      <button class="btn btn-default" onclick="loadDevices()">Refresh</button>
+      <a href="ratelimit.cmd?action=view" class="btn btn-default">Bandwidth Limiter</a>
+      <a href="qosportshaping.html" class="btn btn-default">Port QoS Shaping</a>
+      <a href="todmngr.tod?action=view" class="btn btn-default">MAC Access Schedules</a>
+      <a href="scmacflt.cmd?action=view" class="btn btn-default">L2 MAC Filter</a>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- DHCP Leases Table -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>DHCP Client Leases (Subnet 192.168.10.0/24)</span>
+      <span id="device-count" class="count-badge">
+        <span class="status-dot dot-blue"></span>
+        <span id="device-count-text">Polling Leases...</span>
+      </span>
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 24%;">Device Hostname</th>
+            <th style="width: 20%;">Assigned IPv4</th>
+            <th style="width: 24%;">Hardware MAC</th>
+            <th style="width: 16%;">Lease Expiry</th>
+            <th style="width: 16%; text-align: center;">Policy Control</th>
+          </tr>
+        </thead>
+        <tbody id="devices-body">
+          <tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1.5rem;">Querying DHCP leases...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Wi-Fi Stations Table -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>Wireless Associated Stations (SSID: Firewall &bull; AP Client Isolation ON)</span>
+      <a href="wlmacflt.cmd?action=view" class="btn-xs btn-default" style="text-decoration:none;">Wi-Fi MAC Whitelist</a>
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 25%;">Station MAC Address</th>
+            <th style="width: 20%;">Link Association</th>
+            <th style="width: 20%;">802.11 Auth</th>
+            <th style="width: 20%;">SSID</th>
+            <th style="width: 15%;">Interface</th>
+          </tr>
+        </thead>
+        <tbody id="wifi-stations-body">
+          <tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1.5rem;">Querying wireless driver...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    var currentSessionKey = '';
+
+    function showToast(msg) {
+      var el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(function() { el.style.display = 'none'; }, 5000);
+    }
+
+    function getSessionKey() {
+      fetch('scoutflt.cmd?action=view&t=' + Date.now())
+        .then(function(r) { return r.text(); })
+        .then(function(t) {
+          var m = t.match(/sessionKey\s*=\s*['"]?(\d+)/);
+          if (m) currentSessionKey = m[1];
+        });
+    }
+
+    function loadDevices() {
+      getSessionKey();
+
+      fetch('dhcpinfo.html', { cache: 'no-store' })
+        .then(function(res) { return res.text(); })
+        .then(function(html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var rows = doc.querySelectorAll('table tr');
+          var tbody = document.getElementById('devices-body');
+          tbody.innerHTML = '';
+
+          var count = 0;
+          for (var i = 1; i < rows.length; i++) {
+            var cols = rows[i].querySelectorAll('td');
+            if (cols.length >= 4) {
+              count++;
+              var host = cols[0].textContent.trim() || 'Unknown Device';
+              var mac = cols[1].textContent.trim();
+              var ip = cols[2].textContent.trim();
+              var exp = cols[3].textContent.trim();
+
+              var tr = document.createElement('tr');
+              var tdH = document.createElement('td');
+              var st = document.createElement('strong'); st.textContent = host; tdH.appendChild(st);
+              var tdIp = document.createElement('td'); tdIp.className = 'mono'; tdIp.textContent = ip;
+              var tdMac = document.createElement('td'); tdMac.className = 'mono'; tdMac.textContent = mac;
+              var tdExp = document.createElement('td'); tdExp.className = 'mono'; tdExp.textContent = exp;
+              var tdAct = document.createElement('td'); tdAct.style.textAlign = 'center';
+              var btn = document.createElement('button');
+              btn.className = 'btn-xs btn-outline-danger';
+              btn.textContent = 'Block Internet';
+              (function(devIp, devHost) {
+                btn.onclick = function() { quarantineDevice(devIp, devHost); };
+              })(ip, host);
+              tdAct.appendChild(btn);
+
+              tr.appendChild(tdH); tr.appendChild(tdIp); tr.appendChild(tdMac); tr.appendChild(tdExp); tr.appendChild(tdAct);
+              tbody.appendChild(tr);
+            }
+          }
+
+          document.getElementById('device-count-text').textContent = count + ' Active Leases';
+          if (count === 0) {
+            var tr = document.createElement('tr');
+            var td = document.createElement('td'); td.colSpan = 5;
+            td.style.cssText = 'text-align:center;color:#64748b;padding:1.5rem;';
+            td.textContent = 'No active client leases found in pool.';
+            tr.appendChild(td); tbody.appendChild(tr);
+          }
+        }).catch(function() {});
+
+      fetch('wlstationlist.cmd?t=' + Date.now())
+        .then(function(res) { return res.text(); })
+        .then(function(html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var rows = doc.querySelectorAll('table tr');
+          var tbody = document.getElementById('wifi-stations-body');
+          tbody.innerHTML = '';
+
+          var count = 0;
+          for (var i = 1; i < rows.length; i++) {
+            var cols = rows[i].querySelectorAll('td');
+            if (cols.length >= 5) {
+              count++;
+              var tr = document.createElement('tr');
+              var tdM = document.createElement('td'); tdM.className = 'mono'; tdM.textContent = cols[0].textContent.trim();
+              var tdAs = document.createElement('td');
+              var sp1 = document.createElement('span'); sp1.className = 'status-indicator';
+              var d1 = document.createElement('span'); d1.className = 'status-dot dot-green';
+              sp1.appendChild(d1); sp1.appendChild(document.createTextNode(cols[1].textContent.trim()));
+              tdAs.appendChild(sp1);
+              var tdAu = document.createElement('td');
+              var sp2 = document.createElement('span'); sp2.className = 'status-indicator';
+              var d2 = document.createElement('span'); d2.className = 'status-dot dot-green';
+              sp2.appendChild(d2); sp2.appendChild(document.createTextNode(cols[2].textContent.trim()));
+              tdAu.appendChild(sp2);
+              var tdS = document.createElement('td'); tdS.className = 'mono'; tdS.textContent = cols[3].textContent.trim();
+              var tdI = document.createElement('td'); tdI.className = 'mono'; tdI.textContent = cols[4].textContent.trim();
+              tr.appendChild(tdM); tr.appendChild(tdAs); tr.appendChild(tdAu); tr.appendChild(tdS); tr.appendChild(tdI);
+              tbody.appendChild(tr);
+            }
+          }
+          if (count === 0) {
+            var tr = document.createElement('tr');
+            var td = document.createElement('td'); td.colSpan = 5;
+            td.style.cssText = 'text-align:center;color:#64748b;padding:1.5rem;';
+            td.textContent = 'No wireless stations currently associated.';
+            tr.appendChild(td); tbody.appendChild(tr);
+          }
+        }).catch(function() {});
+    }
+
+    function quarantineDevice(ip, host) {
+      var cleanHost = host.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 12);
+      var ruleName = 'Block_' + cleanHost;
+      if (!confirm('Block outbound traffic for "' + host + '" (' + ip + ') in flash?')) return;
+      var url = 'scoutflt.cmd?action=add&fltName=' + encodeURIComponent(ruleName) +
+                '&ipver=4&protocol=4&srcAddr=' + encodeURIComponent(ip) +
+                '&sessionKey=' + currentSessionKey;
+      fetch(url).then(function() {
+        showToast('Added persistent DROP rule "' + ruleName + '" for ' + ip + '. Manage it in Firewall & Quarantine.');
+      });
+    }
+
+    loadDevices();
+  </script>
+</body>
+</html>

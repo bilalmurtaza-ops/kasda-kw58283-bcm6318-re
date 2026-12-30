@@ -1,0 +1,25 @@
+# Local secrets & environment configuration
+.env
+.env.local
+
+# Proprietary firmware images, dumps, kernel modules & vendor backups
+*.bin
+*.conf
+*.ko
+*.zip
+*.tar
+*.gz
+*.img
+*nvram*
+*backup*
+squashfs_extracted/
+squashfs_root/
+menuBcm.js
+*.patch
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+Thumbs.db

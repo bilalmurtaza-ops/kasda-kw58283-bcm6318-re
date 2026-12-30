@@ -1,0 +1,105 @@
+/* === Custom Enterprise Colors & OLED Dark Mode Theme === */
+
+body {
+    color: #1e293b;
+    background-color: #f8fafc;
+    margin: 0;
+    padding: 0;
+}
+td {
+    color: #1e293b;
+    background-color: #ffffff;
+    border-color: #e2e8f0;
+}
+td.txt {
+    background-color: #f1f5f9;
+    color: #334155;
+}
+td.menu {
+    background-color: #f8fafc;
+}
+td.hd {
+    color: #475569;
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
+}
+input, select {
+    color: #0f172a;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 3px 6px;
+}
+table {
+    border-color: #e2e8f0;
+    border-collapse: collapse;
+}
+blockquote {
+    margin: 1.5rem;
+}
+
+/* === OLED Dark Mode for ALL Legacy Broadcom Pages === */
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+    background-color: #000000 !important;
+    color: #f1f5f9 !important;
+    color-scheme: dark;
+}
+html[data-theme="dark"] td {
+    color: #e2e8f0 !important;
+    background-color: #0a0a0c !important;
+    border-color: #22252a !important;
+}
+html[data-theme="dark"] td.txt {
+    background-color: #121316 !important;
+    color: #e2e8f0 !important;
+}
+html[data-theme="dark"] td.menu {
+    background-color: #000000 !important;
+    color: #94a3b8 !important;
+}
+html[data-theme="dark"] td.hd {
+    color: #94a3b8 !important;
+    background-color: #121316 !important;
+    border-color: #22252a !important;
+}
+html[data-theme="dark"] table {
+    border-color: #22252a !important;
+    background-color: #0a0a0c !important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select {
+    color: #f1f5f9 !important;
+    background-color: #090a0c !important;
+    border: 1px solid #272a30 !important;
+}
+html[data-theme="dark"] input[type="button"],
+html[data-theme="dark"] input[type="submit"],
+html[data-theme="dark"] input[type="reset"] {
+    background-color: #141518 !important;
+    color: #e2e8f0 !important;
+    border: 1px solid #272a30 !important;
+    border-radius: 4px !important;
+    padding: 4px 12px !important;
+    cursor: pointer !important;
+    font-weight: 500 !important;
+    transition: all 0.15s ease !important;
+}
+html[data-theme="dark"] input[type="button"]:hover,
+html[data-theme="dark"] input[type="submit"]:hover,
+html[data-theme="dark"] input[type="reset"]:hover {
+    background-color: #1d1f24 !important;
+    border-color: #3f444d !important;
+    color: #ffffff !important;
+}
+html[data-theme="dark"] b,
+html[data-theme="dark"] strong {
+    color: #f8fafc !important;
+}
+html[data-theme="dark"] a,
+html[data-theme="dark"] a:visited {
+    color: #38bdf8 !important;
+}
+html[data-theme="dark"] a:hover {
+    color: #7dd3fc !important;
+}

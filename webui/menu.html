@@ -1,0 +1,176 @@
+<html>
+<head>
+<meta http-equiv='Pragma' content='no-cache'>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<script>
+  (function() {
+    var t = localStorage.getItem('firewall_theme');
+    if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  })();
+</script>
+<link rel=stylesheet href='stylemain.css' type='text/css'>
+<link rel=stylesheet href='colors.css' type='text/css'>
+<script language='javascript' src='menuTree.js'></script>
+<script language='javascript' src='menuTitle.js'></script>
+<script language='javascript' src='menuBcm.js'></script>
+<title></title>
+<base target="_self">
+<style>
+  * { box-sizing: border-box; }
+  html {
+    color-scheme: light;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+  body.mainMenuBody {
+    background-color: #f8fafc !important;
+    color: #334155;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 12px;
+    border-right: 1px solid #e2e8f0;
+    padding: 0;
+    margin: 0;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .menuHeader {
+    background: #f1f5f9;
+    padding: 10px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    font-weight: 700;
+    font-size: 10px;
+    letter-spacing: 0.8px;
+    color: #64748b;
+    text-transform: uppercase;
+  }
+  a.node, a.node:visited {
+    color: #475569 !important;
+    text-decoration: none !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    transition: color 0.15s;
+  }
+  a.node:hover {
+    color: #0284c7 !important;
+    text-decoration: none !important;
+  }
+  a.nodeBold, a.nodeBold:visited {
+    color: #0f172a !important;
+    text-decoration: none !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+  }
+  a.nodeBold:hover {
+    color: #0284c7 !important;
+  }
+
+  /* === OLED Dark Mode Specs === */
+  html[data-theme="dark"] body.mainMenuBody {
+    background-color: #000000 !important;
+    color: #94a3b8 !important;
+    border-right-color: #22252a !important;
+  }
+  html[data-theme="dark"] .menuHeader {
+    background: #0d0e12 !important;
+    border-bottom-color: #22252a !important;
+    color: #64748b !important;
+  }
+  html[data-theme="dark"] a.node, 
+  html[data-theme="dark"] a.node:visited {
+    color: #94a3b8 !important;
+  }
+  html[data-theme="dark"] a.node:hover {
+    color: #38bdf8 !important;
+  }
+  html[data-theme="dark"] a.nodeBold, 
+  html[data-theme="dark"] a.nodeBold:visited {
+    color: #f1f5f9 !important;
+  }
+  html[data-theme="dark"] a.nodeBold:hover {
+    color: #38bdf8 !important;
+  }
+</style>
+</head>
+<body class='mainMenuBody' topmargin="0" leftmargin="0" marginwidth="0" marginheight="0">
+<div class="menuHeader">Navigation</div>
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+  <tr>
+    <td class='menu' style="padding: 10px 12px;" valign="top" align="left">
+	<script language='javascript'>
+<!-- hide
+   var options = new Array('<%ejGet(curUserName)%>',
+                           '<%ejGetOther(sysInfo, adslStd)%>',
+                           '<%ejGetOther(sysInfo, noBrPrtcl)%>',
+                           '<%ejGetOther(sysInfo, enblFirewall)%>',
+                           '<%ejGetOther(sysInfo, enblNat)%>',
+                           '<%ejGetOther(sysInfo, pppIpExtension)%>',
+                           '<%ejGetWl(wlInterface)%>',
+                           '<%ejGetVoice(voiceProtocol)%>',
+                           '<%ejGetOther(sysInfo, buildSnmp)%>',
+                           '<%ejGetOther(sysInfo, buildUpnp)%>',
+                           '<%ejGetOther(sysInfo, buildDdnsd)%>',
+                           '<%ejGetOther(sysInfo, buildSntp)%>',
+                           '<%ejGetOther(sysInfo, buildEbTables)%>',
+                           '<%ejGetOther(sysInfo, brPrtcl)%>',
+                           '<%ejGetOther(sysInfo, buildToD)%>',
+                           '<%ejGetOther(sysInfo, buildSiproxd)%>',
+                           '<%ejGet(enblDhcpSrv)%>',
+                           '<%ejGetOther(memInfo, isQosEnabled)%>',
+                           '<%ejGetOther(sysInfo, buildPortmap)%>',
+                           '<%ejGetOther(sysInfo, buildIpp)%>',
+                           '<%ejGetWl(wlSesAvail)%>',  //SUPPORT_SES                           
+                           '<%ejGetOther(sysInfo, buildRip)%>',
+                           '<%ejGetOther(sysInfo, buildIPSec)%>',
+                           '<%ejGetOther(sysInfo, buildCert)%>',
+                           '<%ejGetWl(wlHasWme)%>',
+                           '<%ejGetOther(sysInfo, buildTr69c)%>',
+						   '<%ejGetOther(isVdsl)%>',
+                           '<%ejGetOther(sysInfo, buildUrlFilter)%>',
+                           '<%ejGetOther(sysInfo, buildIPv6)%>',
+                           '<%ejGetOther(sysInfo, enblIPv6)%>',
+                           '<%ejGetOther(sysInfo, buildDnsProxy)%>',
+                           '<%ejGetOther(sysInfo, buildPR)%>',
+                           '<%ejGetOther(sysInfo, buildOmci)%>',
+                           '<%ejGetOther(sysInfo, chipId)%>',
+                           '<%ejGetOther(sysInfo, numWlAdaptor)%>',
+                           '<%ejGetOther(sysInfo, buildP8021AG)%>',                           
+                           '<%ejGetOther(sysInfo, buildEthWan)%>',
+                           '<%ejGetOther(sysInfo, buildPtm)%>',
+                           '<%ejGetOther(sysInfo, buildDhcpRelay)%>',
+                           '<%ejGetOther(sysInfo, buildPwrMngt)%>',
+                           '<%ejGetVoice(ntrEnabled)%>',
+                           '<%ejGetOther(sysInfo, buildAtm)%>',
+                           '<%ejGetOther(sysInfo, buildMocaWan)%>',
+                           '<%ejGetVoice(dectSupport)%>',
+                           '<%ejGetOther(sysInfo, buildDslBonding)%>',
+                           '<%ejGetOther(sysInfo, buildMulticast)%>',
+                           '<%ejGetOther(sysInfo, buildL2tpAc)%>', 
+                           '<%ejGetOther(sysInfo, buildStorageService)%>',
+                           '<%ejGetOther(sysInfo, buildSupportMoca)%>',
+                           '<%ejGetOther(sysInfo, buildStandby)%>',
+                           '<%ejGetOther(sysInfo, buildDLNA)%>',
+                           '<%ejGetWl(wlWapiAvail)%>',  // WAPI
+                           '<%ejGetOther(sysInfo, buildAutoDetection)%>',
+                           '<%ejGetOther(sysInfo, buildGponWan)%>',
+                           '<%ejGetOther(sysInfo, enblPolicer)%>',
+                           '<%ejGetOther(sysInfo, buildOSGIJVM)%>',
+                           '<%ejGetOther(sysInfo, buildEponWan)%>',
+                           '<%ejGetOther(sysInfo, buildSambaService)%>',
+                           '<%ejGetOther(sysInfo, buildBmu)%>',
+                           '<%ejGetOther(sysInfo, buildVdsl)%>',
+                           '<%ejGetOther(sysInfo, supportLanvlan)%>',
+                           '<%ejGetOther(sysInfo, buildOptical)%>',
+                           '<%ejGetOther(sysInfo, supportFapctl)%>',
+                           '<%ejGetOther(sysInfo, build3G)%>'
+                          );
+
+   createBcmMenu(options);
+   initializeDocument();
+// done hiding -->
+    </script>
+<noscript>You must enable JavaScript in your browser.</noscript>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

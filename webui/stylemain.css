@@ -1,0 +1,35 @@
+/* === Custom Enterprise StyleMain === */
+
+body {
+    font-size: 13px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+}
+td {
+    font-size: 12.5px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 7px 12px;
+}
+td.hd {
+    font-weight: 600;
+    font-size: 11.5px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+tr.hide {
+    display: none;
+}
+input, select {
+    font-size: 12px;
+    font-family: inherit;
+}
+.menuLink {
+    font-weight: 600;
+    font-size: 12px;
+    font-family: inherit;
+    width: 100%;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: left;
+}

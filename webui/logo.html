@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <base target="_self">
+  <script>
+    (function() {
+      var t = localStorage.getItem('firewall_theme');
+      if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    })();
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { color-scheme: light; }
+    html[data-theme="dark"] { color-scheme: dark; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      background: #ffffff;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.75rem;
+      user-select: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .brand-container { display: flex; flex-direction: column; justify-content: center; }
+    .brand-top { display: flex; align-items: center; gap: 0.65rem; }
+    .brand-title { font-size: 1.35rem; font-weight: 700; color: #0f172a; letter-spacing: -0.3px; line-height: 1.2; }
+    .hw-badge {
+      display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.8px;
+      text-transform: uppercase; padding: 2px 7px; background: #f1f5f9; color: #475569;
+      border: 1px solid #e2e8f0; border-radius: 4px; line-height: 1.2;
+    }
+    .brand-subtitle { font-size: 0.84rem; color: #64748b; font-weight: 500; margin-top: 3px; letter-spacing: -0.1px; }
+
+    .telemetry-grid { display: flex; align-items: center; gap: 1.15rem; }
+    .telemetry-cell { display: flex; flex-direction: column; gap: 2px; text-align: right; }
+    .telemetry-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; }
+    .telemetry-val {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12.5px; font-weight: 600; color: #0f172a; letter-spacing: 0.2px;
+    }
+    .cell-divider { width: 1px; height: 32px; background: #e2e8f0; }
+    .status-live { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; color: #15803d; font-weight: 600; }
+    .status-warn { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; color: #b45309; font-weight: 600; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-green { background: #16a34a; box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2); }
+    .dot-amber { background: #d97706; box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2); }
+
+    .theme-toggle {
+      display: inline-flex; align-items: center; gap: 6px; background: #f1f5f9; color: #334155;
+      border: 1px solid #cbd5e1; border-radius: 5px; padding: 5px 11px; font-size: 11px;
+      font-weight: 600; letter-spacing: 0.5px; cursor: pointer; transition: all 0.15s ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); outline: none;
+    }
+    .theme-toggle:hover { background: #e2e8f0; border-color: #94a3b8; color: #0f172a; }
+    .theme-icon { font-size: 13px; line-height: 1; }
+
+    /* OLED Dark Mode */
+    html[data-theme="dark"] body { background: #000000; color: #f1f5f9; border-bottom-color: #22252a; }
+    html[data-theme="dark"] .brand-title { color: #f8fafc; }
+    html[data-theme="dark"] .hw-badge { background: #121316; color: #94a3b8; border-color: #272a30; }
+    html[data-theme="dark"] .brand-subtitle, html[data-theme="dark"] .telemetry-label { color: #64748b; }
+    html[data-theme="dark"] .telemetry-val { color: #e2e8f0; }
+    html[data-theme="dark"] .cell-divider { background: #22252a; }
+    html[data-theme="dark"] .status-live { color: #4ade80; }
+    html[data-theme="dark"] .status-warn { color: #fbbf24; }
+    html[data-theme="dark"] .theme-toggle { background: #141518; color: #e2e8f0; border-color: #272a30; }
+    html[data-theme="dark"] .theme-toggle:hover { background: #1d1f24; border-color: #3f444d; color: #ffffff; }
+  </style>
+</head>
+<body>
+  <div class="brand-container">
+    <div class="brand-top">
+      <div class="brand-title">Kasda KW58283</div>
+      <span class="hw-badge">Hardened Gateway</span>
+    </div>
+    <div class="brand-subtitle">
+      Zero-Trust Netfilter SPI &bull; Local Ad-Block Sinkhole &bull; Broadcom BCM6318
+    </div>
+  </div>
+
+  <div class="telemetry-grid">
+    <div class="telemetry-cell">
+      <span class="telemetry-label">WAN Uplink (Port 4)</span>
+      <span id="hdr-wan" class="telemetry-val">Polling...</span>
+    </div>
+
+    <div class="cell-divider"></div>
+
+    <div class="telemetry-cell">
+      <span class="telemetry-label">Active DNS</span>
+      <span id="hdr-dns" class="telemetry-val">Polling...</span>
+    </div>
+
+    <div class="cell-divider"></div>
+
+    <div class="telemetry-cell">
+      <span class="telemetry-label">Local Sinkhole</span>
+      <span id="hdr-sinkhole" class="telemetry-val">Polling...</span>
+    </div>
+
+    <div class="cell-divider"></div>
+
+    <div class="telemetry-cell">
+      <span class="telemetry-label">Security Posture</span>
+      <span id="hdr-state" class="telemetry-val status-live">
+        <span class="status-dot dot-green"></span>
+        <span>Checking...</span>
+      </span>
+    </div>
+
+    <div class="cell-divider"></div>
+
+    <button id="theme-toggle-btn" class="theme-toggle" onclick="toggleTheme()" title="Switch to OLED Dark Mode">
+      <span class="theme-icon">&#9790;</span>
+      <span id="theme-btn-label">OLED</span>
+    </button>
+  </div>
+
+  <script>
+    function getTheme() { return localStorage.getItem('firewall_theme') || 'light'; }
+    function syncThemeToAllFrames(theme) {
+      var frames = ['logofrm', 'menufrm', 'basefrm', 'footerfrm'];
+      for (var i = 0; i < frames.length; i++) {
+        try {
+          var f = window.parent.frames[frames[i]];
+          if (f && f.document && f.document.documentElement) {
+            if (theme === 'dark') f.document.documentElement.setAttribute('data-theme', 'dark');
+            else f.document.documentElement.removeAttribute('data-theme');
+          }
+        } catch(e) {}
+      }
+    }
+    function updateToggleUI(theme) {
+      var btn = document.getElementById('theme-toggle-btn');
+      var label = document.getElementById('theme-btn-label');
+      if (!btn || !label) return;
+      if (theme === 'dark') {
+        btn.querySelector('.theme-icon').innerHTML = '&#9788;';
+        label.textContent = 'LIGHT';
+        btn.setAttribute('title', 'Switch to Clean Light Mode');
+      } else {
+        btn.querySelector('.theme-icon').innerHTML = '&#9790;';
+        label.textContent = 'OLED';
+        btn.setAttribute('title', 'Switch to Pure OLED Black Mode');
+      }
+    }
+    function toggleTheme() {
+      var next = (getTheme() === 'dark') ? 'light' : 'dark';
+      localStorage.setItem('firewall_theme', next);
+      syncThemeToAllFrames(next);
+      updateToggleUI(next);
+    }
+
+    function pollHeaderTelemetry() {
+      fetch('live_state.js', { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          var wanEl = document.getElementById('hdr-wan');
+          if (d.wan_up && d.wan_ip && d.wan_ip !== '0.0.0.0') {
+            wanEl.textContent = d.wan_ip + ' (eth3.1)';
+          } else {
+            wanEl.textContent = 'Unplugged (eth3.1)';
+          }
+          document.getElementById('hdr-dns').textContent = d.dns_primary || 'Unconfigured';
+          document.getElementById('hdr-sinkhole').textContent = (d.sinkhole_domains || 0) + ' domains';
+
+          var stEl = document.getElementById('hdr-state');
+          var hardened = d.wifi_admin_blocked && d.ipv6_locked && d.fcache_disabled && d.conntrack_loaded && d.wifi_ap_isolate && (!d.tr69c_running || d.port_30005_blocked);
+          if (hardened) {
+            stEl.className = 'telemetry-val status-live';
+            stEl.innerHTML = '<span class="status-dot dot-green"></span><span>Hardened SPI</span>';
+          } else {
+            stEl.className = 'telemetry-val status-warn';
+            stEl.innerHTML = '<span class="status-dot dot-amber"></span><span>Partial</span>';
+          }
+        })
+        .catch(function() {});
+    }
+
+    window.addEventListener('DOMContentLoaded', function() {
+      var t = getTheme();
+      syncThemeToAllFrames(t);
+      updateToggleUI(t);
+      pollHeaderTelemetry();
+      setInterval(pollHeaderTelemetry, 10000);
+    });
+  </script>
+</body>
+</html>
