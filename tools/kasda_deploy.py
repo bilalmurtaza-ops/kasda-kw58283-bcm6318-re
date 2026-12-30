@@ -10,10 +10,12 @@ import argparse
 import base64
 import ftplib
 import io
+import ipaddress
 import json
 import os
 from pathlib import Path
 import re
+import shlex
 import socket
 import struct
 import sys
@@ -40,7 +42,7 @@ UI_FILES = [
 
 FIREWALL_MENU_JS = """   foldersTree = gFld('', 'firewall_status.html');
    // === Firewall Gateway Menu ===
-   nodeFirewallPro = insFld(foldersTree, gFld('Firewall Gateway', 'firewall_status.html'));
+   var nodeFirewallPro = insFld(foldersTree, gFld('Firewall Gateway', 'firewall_status.html'));
    insDoc(nodeFirewallPro, gLnk('R', 'Status & Telemetry', 'firewall_status.html'));
    insDoc(nodeFirewallPro, gLnk('R', 'Firewall & Quarantine', 'firewall_rules.html'));
    insDoc(nodeFirewallPro, gLnk('R', 'DNS & Ad-Block Shield', 'firewall_dns.html'));
@@ -61,6 +63,24 @@ trap "" 1
 ONT_SUBNET="__ONT_SUBNET__"
 AP_SUBNET="__AP_SUBNET__"
 LAN_DEFAULT="__ROUTER_IP__"
+CHECK_DOMAIN="__CHECK_DOMAIN__"
+
+json_escape() {
+  # Pure BusyBox v1.17.2 ash JSON string escaper (no sed/tr/printf required).
+  _s="$1"
+  _j=""
+  while [ "x$_s" != "x" ]; do
+    _c=${_s%"${_s#?}"}
+    _s=${_s#?}
+    case "$_c" in
+      '\') _j="${_j}\\\\" ;;
+      '"') _j="${_j}\\\"" ;;
+      '	') _j="${_j} " ;;
+      *) _j="${_j}${_c}" ;;
+    esac
+  done
+  JOUT="$_j"
+}
 
 collect_once() {
   # 1. Uptime & RAM
@@ -132,7 +152,7 @@ collect_once() {
     done < /var/dnsinfo.conf
   fi
 
-  if [ -f /var/tmp/adblock.hosts ] && ! grep -q '^0\.0\.0\.0 doubleclick\.net$' /var/hosts 2>/dev/null; then
+  if [ -n "$CHECK_DOMAIN" ] && [ -f /var/tmp/adblock.hosts ] && ! grep -qF "0.0.0.0 ${CHECK_DOMAIN}" /var/hosts 2>/dev/null; then
     cat /var/tmp/adblock.hosts >> /var/hosts
     killall dnsproxy 2>/dev/null
     sleep 1
@@ -157,7 +177,7 @@ collect_once() {
     case "$dst" in
       "$ONT_SUBNET") drop_ont_pkts=$((drop_ont_pkts + pkts)) ;;
       "$AP_SUBNET") drop_ap_pkts=$((drop_ap_pkts + pkts)) ;;
-      1.1.1.1|1.0.0.1|8.8.8.8|8.8.4.4|9.9.9.9|149.112.112.112)
+      __DOH_CASE__)
         case "$rest" in
           *dpt:443*) drop_doh_pkts=$((drop_doh_pkts + pkts)) ;;
         esac
@@ -206,8 +226,9 @@ collect_once() {
   [ -z "$wifi_ssid" ] && wifi_ssid="Firewall"
   wps_mode=$(nvram get wps_mode 2>/dev/null)
   [ -z "$wps_mode" ] && wps_mode="unknown"
-  wps_lockdown=$(nvram get wps_aplockdown 2>/dev/null)
-  [ -z "$wps_lockdown" ] && wps_lockdown=0
+  case "$wps_lockdown" in
+    ''|*[!0-9]*) wps_lockdown=0 ;;
+  esac
   wifi_ap_isolate=$(wlctl ap_isolate 2>/dev/null)
   wifi_ap_isolate=${wifi_ap_isolate##* }
   [ -z "$wifi_ap_isolate" ] && wifi_ap_isolate=$(nvram get wl0_ap_isolate 2>/dev/null)
@@ -218,35 +239,46 @@ collect_once() {
 
   ps > /var/tmp/.ps_all
   tr69c_running=0; grep -q 'tr69c' /var/tmp/.ps_all && tr69c_running=1
-  modem3g_running=0; grep -q ' 3g' /var/tmp/.ps_all && modem3g_running=1
+  modem3g_running=0
+  if grep -q '[/ ]3g$' /var/tmp/.ps_all || grep -q '[/ ]3g ' /var/tmp/.ps_all; then
+    modem3g_running=1
+  fi
   radvd_running=0; grep -q 'radvd' /var/tmp/.ps_all && radvd_running=1
   wps_running=0; grep -q 'wps_monitor' /var/tmp/.ps_all && wps_running=1
 
   port_30005_blocked=0
   iptables -L INPUT -n 2>/dev/null | grep -q 'dpt:30005' && port_30005_blocked=1
 
+  json_escape "$wan_if"; j_wan_if="$JOUT"
+  json_escape "$wan_ip"; j_wan_ip="$JOUT"
+  json_escape "$lan_ip"; j_lan_ip="$JOUT"
+  json_escape "$dns_primary"; j_dns1="$JOUT"
+  json_escape "$dns_secondary"; j_dns2="$JOUT"
+  json_escape "$wifi_ssid"; j_ssid="$JOUT"
+  json_escape "$wps_mode"; j_wps="$JOUT"
+
   cat <<EOF > /var/tmp/live_state.js
 {
   "uptime_sec": ${uptime_sec:-0},
   "mem_total_kb": ${mem_total_kb:-59940},
   "mem_free_kb": ${mem_free_kb:-0},
-  "wan_if": "${wan_if}",
+  "wan_if": "${j_wan_if}",
   "wan_up": ${wan_up},
-  "wan_ip": "${wan_ip}",
+  "wan_ip": "${j_wan_ip}",
   "wan_rx_bytes": ${wan_rx_bytes:-0},
   "wan_tx_bytes": ${wan_tx_bytes:-0},
-  "lan_ip": "${lan_ip}",
-  "dns_primary": "${dns_primary}",
-  "dns_secondary": "${dns_secondary}",
+  "lan_ip": "${j_lan_ip}",
+  "dns_primary": "${j_dns1}",
+  "dns_secondary": "${j_dns2}",
   "sinkhole_domains": ${sinkhole_domains:-0},
   "dns_redirect_pkts": ${dns_redirect_pkts:-0},
   "drop_ont_pkts": ${drop_ont_pkts:-0},
   "drop_ap_pkts": ${drop_ap_pkts:-0},
   "drop_dot_pkts": ${drop_dot_pkts:-0},
   "drop_doh_pkts": ${drop_doh_pkts:-0},
-  "wifi_ssid": "${wifi_ssid}",
+  "wifi_ssid": "${j_ssid}",
   "wifi_ap_isolate": ${wifi_ap_isolate},
-  "wps_mode": "${wps_mode}",
+  "wps_mode": "${j_wps}",
   "wps_lockdown": ${wps_lockdown:-0},
   "wifi_admin_blocked": ${wifi_admin_blocked},
   "ipv6_locked": ${ipv6_locked},
@@ -322,17 +354,29 @@ def patch_menu_bcm_js(stock_js):
 
     patched = stock_js
 
-    # 1. Restore Broadcom Security / IP Filtering submenu if commented out by ISP
+    # 1. Restore Broadcom Security / IP Filtering submenu if commented out by ISP,
+    #    and remove the redundant stock nodeFirewall line to prevent duplicate folders.
+    uncomment_sec_re = re.compile(
+        r'^[ \t]*//[ \t]*(nodeFirewall\s*=\s*insFld\(nodeAdvancedSetup,\s*gFld\(getMenuTitle\(MENU_SC_SECURITY\).*)$',
+        re.M,
+    )
+    patched, sec_restored = uncomment_sec_re.subn(r'      \1', patched, count=1)
+    if sec_restored:
+        dup_sec_re = re.compile(
+            r"^[ \t]*nodeFirewall\s*=\s*insFld\(nodeAdvancedSetup,\s*gFld\(getMenuTitle\(MENU_SC_SECURITY\),\s*'scmacflt\.cmd\?action=view'\)\);\r?\n",
+            re.M,
+        )
+        patched = dup_sec_re.sub('', patched, count=1)
+
     for pattern in (
-        r'^\s*//\s*(nodeFirewall\s*=\s*insFld\(nodeAdvancedSetup,\s*gFld\(getMenuTitle\(MENU_SC_SECURITY\).*)$',
-        r'^\s*//\s*(nodeIpFlt\s*=\s*insFld\(nodeFirewall,\s*gFld\(getMenuTitle\(MENU_SC_IP_FILTER\).*)$',
-        r'^\s*//\s*(insDoc\(nodeIpFlt,\s*gLnk\(.*MENU_SC_OUTGOING.*\);)$',
-        r'^\s*//\s*(insDoc\(nodeIpFlt,\s*gLnk\(.*MENU_SC_INCOMING.*\);)$',
+        r'^[ \t]*//[ \t]*(nodeIpFlt\s*=\s*insFld\(nodeFirewall,\s*gFld\(getMenuTitle\(MENU_SC_IP_FILTER\).*)$',
+        r'^[ \t]*//[ \t]*(insDoc\(nodeIpFlt,\s*gLnk\(.*MENU_SC_OUTGOING.*\);)$',
+        r'^[ \t]*//[ \t]*(insDoc\(nodeIpFlt,\s*gLnk\(.*MENU_SC_INCOMING.*\);)$',
     ):
         patched = re.sub(pattern, r'      \1', patched, flags=re.M)
 
     # 2. Point root frame to firewall_status.html and prepend Firewall Gateway menu
-    anchor_re = re.compile(r"^\s*foldersTree\s*=\s*gFld\('',\s*'info\.html'\);", re.M)
+    anchor_re = re.compile(r"^[ \t]*foldersTree\s*=\s*gFld\('',\s*'info\.html'\);", re.M)
     if anchor_re.search(patched):
         patched = anchor_re.sub(FIREWALL_MENU_JS, patched, count=1)
     else:
@@ -479,7 +523,7 @@ def phase_a_flash_persistence(client, args):
     sc_html = client.http_get('scoutflt.cmd?action=view')
     sk = extract_session_key(sc_html)
     existing = set(re.findall(r"name=['\"]rml['\"]\s+value=['\"]([^'\"]+)['\"]", sc_html))
-    lan_prefix = '.'.join(args.host.split('.')[:3]) + '.0/24'
+    lan_prefix = str(ipaddress.IPv4Network(f'{args.host}/24', strict=False))
 
     rules = [
         ('Block_ONT', '4', '4', lan_prefix, args.ont_subnet, ''),
@@ -618,9 +662,9 @@ def phase_b_conntrack_and_modules(client, conntrack_ko=None):
         if 'INSMOD_RC=0' in out:
             print('  -> Loaded onboard nf_conntrack.ko cleanly')
             need_ct = False
-    tc.close()
 
     if need_ct:
+        tc.close()
         if not conntrack_ko or not os.path.isfile(conntrack_ko):
             raise RuntimeError(
                 'Onboard nf_conntrack.ko failed to load (possible RAM pressure or corrupted SquashFS block). '
@@ -634,9 +678,6 @@ def phase_b_conntrack_and_modules(client, conntrack_ko=None):
             tc.close()
             raise RuntimeError(f'Failed to insmod fallback nf_conntrack.ko: {out}')
         print(f'  -> Loaded fallback nf_conntrack.ko from {conntrack_ko}')
-    else:
-        tc = client.telnet()
-        tc.enter_sh()
 
     modules = [
         '/lib/modules/2.6.30/kernel/net/ipv4/netfilter/nf_defrag_ipv4.ko',
@@ -682,8 +723,8 @@ def phase_c_kernel_hardening(client, args):
     fwd_rules.extend([
         '-i br0 -p udp --dport 853 -j DROP',
         '-i br0 -p tcp --dport 853 -j DROP',
-        f'-i br0 -d {args.ap_subnet} -j DROP',
-        f'-i br0 -d {args.ont_subnet} -j DROP',
+        f'-i br0 -d {shlex.quote(args.ap_subnet)} -j DROP',
+        f'-i br0 -d {shlex.quote(args.ont_subnet)} -j DROP',
     ])
     for r in fwd_rules:
         tc.sh(f'while iptables -D FORWARD {r} 2>/dev/null; do :; done; iptables -I FORWARD 1 {r}')
@@ -751,13 +792,18 @@ def phase_d_local_adblock(client, args):
         time.sleep(1)
     tc.close()
 
-    resolved_ip = query_dns_a('doubleclick.net', server=args.host)
-    if resolved_ip != '0.0.0.0':
-        raise RuntimeError(f'Ad-block DNS sinkhole check failed: doubleclick.net -> {resolved_ip} (expected 0.0.0.0)')
-    print(f'  -> Loaded {len(unique_domains)} ad/telemetry domains; live query doubleclick.net -> {resolved_ip}')
+    if unique_domains:
+        canary = 'doubleclick.net' if 'doubleclick.net' in unique_domains else unique_domains[0]
+        resolved_ip = query_dns_a(canary, server=args.host)
+        if resolved_ip != '0.0.0.0':
+            raise RuntimeError(f'Ad-block DNS sinkhole check failed: {canary} -> {resolved_ip} (expected 0.0.0.0)')
+        print(f'  -> Loaded {len(unique_domains)} ad/telemetry domains; live query {canary} -> {resolved_ip}')
+    else:
+        print('  -> [WARN] Ad-block list is empty; skipping live sinkhole query check.')
+    return unique_domains
 
 
-def phase_e_ui_and_telemetry(client, args):
+def phase_e_ui_and_telemetry(client, args, check_domain=''):
     print('[Phase E] Deploying dynamic Web UI overlay and telemetry daemon...')
     tc = client.telnet()
     tc.enter_sh()
@@ -779,7 +825,7 @@ def phase_e_ui_and_telemetry(client, args):
     stock_menu = client.http_get('menuBcm.js')
     patched_menu, changed = patch_menu_bcm_js(stock_menu)
     if changed:
-        client.ftp_upload_bytes('/webs/menuBcm.js', patched_menu.encode('ascii', errors='ignore'))
+        client.ftp_upload_bytes('/webs/menuBcm.js', patched_menu.encode('utf-8'))
         print(f'  -> Dynamically patched router menuBcm.js in memory ({len(patched_menu)} bytes)')
     else:
         print('  -> Router menuBcm.js already contains Firewall Gateway menu')
@@ -789,6 +835,8 @@ def phase_e_ui_and_telemetry(client, args):
         .replace('__ONT_SUBNET__', args.ont_subnet)
         .replace('__AP_SUBNET__', args.ap_subnet)
         .replace('__ROUTER_IP__', args.host)
+        .replace('__CHECK_DOMAIN__', check_domain)
+        .replace('__DOH_CASE__', '|'.join(DOH_RESOLVERS))
         .replace('\r\n', '\n')
     )
     client.ftp_upload_bytes('/var/tmp/telemetry_daemon.sh', daemon_sh.encode('ascii'))
@@ -840,6 +888,20 @@ def parse_args():
     args = p.parse_args()
     if not args.password:
         p.error('Router password is required via --password or KASDA_PASS environment variable (or .env file).')
+    if any(ch in args.user or ch in args.password for ch in ('\r', '\n')):
+        p.error('Credentials must not contain newline characters.')
+    try:
+        args.host = str(ipaddress.IPv4Address(args.host))
+    except ipaddress.AddressValueError:
+        p.error(f'Invalid --host IPv4 address: {args.host!r}')
+    try:
+        args.ont_subnet = str(ipaddress.IPv4Network(args.ont_subnet, strict=False))
+    except (ipaddress.AddressValueError, ipaddress.NetmaskValueError, ValueError):
+        p.error(f'Invalid --ont-subnet IPv4 CIDR: {args.ont_subnet!r}')
+    try:
+        args.ap_subnet = str(ipaddress.IPv4Network(args.ap_subnet, strict=False))
+    except (ipaddress.AddressValueError, ipaddress.NetmaskValueError, ValueError):
+        p.error(f'Invalid --ap-subnet IPv4 CIDR: {args.ap_subnet!r}')
     return args
 
 
@@ -850,17 +912,22 @@ def main():
     phase_a_flash_persistence(client, args)
     phase_b_conntrack_and_modules(client, conntrack_ko=args.conntrack_ko)
     phase_c_kernel_hardening(client, args)
-    phase_d_local_adblock(client, args)
+    domains = phase_d_local_adblock(client, args)
+    check_domain = ('doubleclick.net' if 'doubleclick.net' in domains else (domains[0] if domains else ''))
     if not args.skip_ui:
-        phase_e_ui_and_telemetry(client, args)
+        phase_e_ui_and_telemetry(client, args, check_domain=check_domain)
         verify_http_ui(client, include_ui=True)
     else:
         print('[Phase E] Skipped (--skip-ui enabled).')
 
     if args.backup_out:
         raw_cfg = client.http_get_bytes('backupsettings.conf')
-        Path(args.backup_out).write_bytes(raw_cfg)
-        print(f'[Backup] Saved {len(raw_cfg)} bytes -> {args.backup_out}')
+        if b'<DslCpeConfig' not in raw_cfg[:256]:
+            raise RuntimeError('Downloaded backupsettings.conf does not appear to be a valid Broadcom XML config.')
+        out_path = Path(args.backup_out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(raw_cfg)
+        print(f'[Backup] Saved {len(raw_cfg)} bytes -> {out_path}')
 
     print('\n=== ALL PHASES COMPLETE: Kasda KW58283 Hardened & Verified ===')
 

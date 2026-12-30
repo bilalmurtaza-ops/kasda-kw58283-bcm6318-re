@@ -333,11 +333,12 @@
           document.getElementById('cnt-ipv6').textContent = d.ipv6_locked ? 'Locked (DROP)' : 'EXPOSED';
 
           // WAN
+          var wanIf = d.wan_if || 'eth3.1';
           if (d.wan_up && d.wan_ip && d.wan_ip !== '0.0.0.0') {
-            document.getElementById('sub-wan-det').textContent = 'eth3.1 IP: ' + d.wan_ip + ' | RX: ' + fmtBytes(d.wan_rx_bytes) + ' | TX: ' + fmtBytes(d.wan_tx_bytes);
-            setStatus('sub-wan-st', 'dot-green', 'Connected', '(eth3.1)');
+            document.getElementById('sub-wan-det').textContent = wanIf + ' IP: ' + d.wan_ip + ' | RX: ' + fmtBytes(d.wan_rx_bytes) + ' | TX: ' + fmtBytes(d.wan_tx_bytes);
+            setStatus('sub-wan-st', 'dot-green', 'Connected', '(' + wanIf + ')');
           } else {
-            document.getElementById('sub-wan-det').textContent = 'Port 4 (eth3.1) awaiting Ethernet cable to Main ONT';
+            document.getElementById('sub-wan-det').textContent = 'Port 4 (' + wanIf + ') awaiting Ethernet cable to Main ONT';
             setStatus('sub-wan-st', 'dot-amber', 'No Carrier', '(Unplugged)');
           }
 
@@ -351,7 +352,10 @@
           }
 
           // DNS
-          document.getElementById('sub-dns-det').textContent = 'Upstream: ' + d.dns_primary + ', ' + d.dns_secondary + ' | Local Sinkhole: ' + d.sinkhole_domains + ' domains';
+          var dnsList = [];
+          if (d.dns_primary) dnsList.push(d.dns_primary);
+          if (d.dns_secondary) dnsList.push(d.dns_secondary);
+          document.getElementById('sub-dns-det').textContent = 'Upstream: ' + (dnsList.length ? dnsList.join(', ') : 'Unconfigured') + ' | Local Sinkhole: ' + (d.sinkhole_domains || 0) + ' domains';
           setStatus('sub-dns-st', d.nat_loaded ? 'dot-blue' : 'dot-amber', d.nat_loaded ? 'Sinkhole + NAT Redirect' : 'DNS Proxy Only', '');
 
           // Wi-Fi
@@ -375,7 +379,10 @@
 
           var topEl = document.getElementById('top-state');
           var topTxt = document.getElementById('top-state-text');
-          if (d.wifi_admin_blocked && d.ipv6_locked && d.fcache_disabled && d.conntrack_loaded && d.wifi_ap_isolate && runningBad.length === 0) {
+          var allOk = d.wifi_admin_blocked && d.ipv6_locked && d.fcache_disabled && d.conntrack_loaded &&
+                      d.nat_loaded && d.wifi_ap_isolate && d.wps_mode === 'disabled' &&
+                      (d.sinkhole_domains || 0) >= 100 && runningBad.length === 0;
+          if (allOk) {
             topEl.className = 'header-state';
             topTxt.textContent = 'All 10 Security Defenses Verified Live';
           } else {

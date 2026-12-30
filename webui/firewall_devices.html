@@ -67,6 +67,7 @@
       display: none; padding: 0.65rem 1rem; border-radius: 5px; font-size: 12px; font-weight: 500;
       margin-bottom: 1rem; border: 1px solid #dcfce7; background: #f0fdf4; color: #15803d;
     }
+    .toast.err { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
 
     /* OLED Dark Mode */
     html[data-theme="dark"] body { background: #000000; color: #f1f5f9; }
@@ -81,6 +82,7 @@
     html[data-theme="dark"] .btn-default { background: #141518; color: #e2e8f0; border-color: #272a30; }
     html[data-theme="dark"] .btn-outline-danger { background: transparent; color: #f87171; border-color: #4a191d; }
     html[data-theme="dark"] .toast { background: #0d2818; color: #4ade80; border-color: #144626; }
+    html[data-theme="dark"] .toast.err { background: #2d1215; color: #f87171; border-color: #4a191d; }
   </style>
 </head>
 <body>
@@ -103,7 +105,7 @@
   <!-- DHCP Leases Table -->
   <div class="panel">
     <div class="panel-header">
-      <span>DHCP Client Leases (Subnet 192.168.10.0/24)</span>
+      <span id="dhcp-header-label">DHCP Client Leases (Subnet 192.168.10.0/24)</span>
       <span id="device-count" class="count-badge">
         <span class="status-dot dot-blue"></span>
         <span id="device-count-text">Polling Leases...</span>
@@ -130,7 +132,7 @@
   <!-- Wi-Fi Stations Table -->
   <div class="panel">
     <div class="panel-header">
-      <span>Wireless Associated Stations (SSID: Firewall &bull; AP Client Isolation ON)</span>
+      <span id="wifi-header-label">Wireless Associated Stations</span>
       <a href="wlmacflt.cmd?action=view" class="btn-xs btn-default" style="text-decoration:none;">Wi-Fi MAC Whitelist</a>
     </div>
     <div style="overflow-x: auto;">
@@ -154,11 +156,28 @@
   <script>
     var currentSessionKey = '';
 
-    function showToast(msg) {
+    function showToast(msg, isErr) {
       var el = document.getElementById('toast');
       el.textContent = msg;
+      el.className = 'toast' + (isErr ? ' err' : '');
       el.style.display = 'block';
       setTimeout(function() { el.style.display = 'none'; }, 5000);
+    }
+
+    function updateHeaderLabels() {
+      fetch('live_state.js', { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          if (d.lan_ip && /^\d+\.\d+\.\d+\.\d+$/.test(d.lan_ip)) {
+            var p = d.lan_ip.split('.').slice(0, 3).join('.') + '.0/24';
+            document.getElementById('dhcp-header-label').textContent = 'DHCP Client Leases (Subnet ' + p + ')';
+          }
+          var ssid = d.wifi_ssid || 'Unknown';
+          var iso = d.wifi_ap_isolate ? 'ON' : 'OFF';
+          document.getElementById('wifi-header-label').textContent =
+            'Wireless Associated Stations (SSID: ' + ssid + ' \u2022 AP Client Isolation ' + iso + ')';
+        })
+        .catch(function() {});
     }
 
     function getSessionKey() {
@@ -172,6 +191,7 @@
 
     function loadDevices() {
       getSessionKey();
+      updateHeaderLabels();
 
       fetch('dhcpinfo.html', { cache: 'no-store' })
         .then(function(res) { return res.text(); })
@@ -263,14 +283,23 @@
     }
 
     function quarantineDevice(ip, host) {
-      var cleanHost = host.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 12);
-      var ruleName = 'Block_' + cleanHost;
+      if (!currentSessionKey) {
+        showToast('Could not obtain Broadcom sessionKey. Refresh the page and retry.', true);
+        return;
+      }
+      var cleanHost = host.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 10) || 'Host';
+      var ipParts = ip.split('.');
+      var suffix = ipParts.length === 4 ? ipParts[3] : '0';
+      var ruleName = ('Block_' + cleanHost + '_' + suffix).slice(0, 24);
       if (!confirm('Block outbound traffic for "' + host + '" (' + ip + ') in flash?')) return;
       var url = 'scoutflt.cmd?action=add&fltName=' + encodeURIComponent(ruleName) +
                 '&ipver=4&protocol=4&srcAddr=' + encodeURIComponent(ip) +
                 '&sessionKey=' + currentSessionKey;
-      fetch(url).then(function() {
-        showToast('Added persistent DROP rule "' + ruleName + '" for ' + ip + '. Manage it in Firewall & Quarantine.');
+      fetch(url).then(function(r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        showToast('Added persistent DROP rule "' + ruleName + '" for ' + ip + '. Manage it in Firewall & Quarantine.', false);
+      }).catch(function() {
+        showToast('Failed to add quarantine rule for ' + ip + '.', true);
       });
     }
 

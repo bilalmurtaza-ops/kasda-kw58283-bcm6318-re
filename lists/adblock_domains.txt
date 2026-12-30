@@ -1,5 +1,13 @@
 # Curated ad, analytics, tracker & smart-TV/OS telemetry sinkhole list
 # Loaded into /var/hosts on Broadcom /bin/dnsproxy (0.0.0.0 <domain>)
+#
+# NOTE (Strict Profile): Several entries target vendor telemetry, SDKs, or
+# social login/push platforms and may affect apps or smart devices, e.g.:
+#   Facebook/SDKs : graph.facebook.com, connect.facebook.net, branch.io, onesignal.com
+#   Analytics/Err : googletagmanager.com, sentry.io, segment.com, optimizely.com, newrelic.com, bugsnag.com, clarity.ms, events.mapbox.com
+#   IoT / Cloud   : samsungcloudsolution.*, tuya-eu.com, *.tuyaeu.com, *.tuyaus.com, m1.tuyacn.com, grs.hicloud.com
+#   OS / Streaming: data.microsoft.com, teams.events.data.microsoft.com, diagnostics.support.microsoft.com, metrics.icloud.com, nrdp.nccp.netflix.com, logs.netflix.com
+# Comment out any line with '#' before running kasda_deploy.py if needed.
 
 # Major ad networks & SSPs
 doubleclick.net

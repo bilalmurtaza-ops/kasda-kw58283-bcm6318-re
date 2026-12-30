@@ -86,10 +86,20 @@ def cmd_info(image_path):
         img.close()
 
 
+def _safe_target(out_root: Path, rel: str) -> Path:
+    candidate = (out_root / rel).resolve()
+    try:
+        candidate.relative_to(out_root)
+    except ValueError as exc:
+        raise ValueError(f'Unsafe path traversal entry in SquashFS image: {rel!r}') from exc
+    return candidate
+
+
 def cmd_extract(image_path, out_dir):
     _, _, img = open_bcm_squashfs(image_path)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    out_root = out.resolve()
     manifest = {
         'directories': [],
         'files': [],
@@ -101,30 +111,34 @@ def cmd_extract(image_path, out_dir):
         for entry in img:
             rel = entry.path.lstrip('/')
             mode = oct(entry.inode.mode)
+            uid = getattr(entry.inode, 'uid', None)
+            gid = getattr(entry.inode, 'gid', None)
             if not rel:
                 continue
-            target = out / rel
+            target = _safe_target(out_root, rel)
             cname = type(entry.inode).__name__
 
             if entry.is_dir:
                 target.mkdir(parents=True, exist_ok=True)
-                manifest['directories'].append({'path': entry.path, 'mode': mode})
+                manifest['directories'].append({'path': entry.path, 'mode': mode, 'uid': uid, 'gid': gid})
             elif entry.is_symlink:
-                manifest['symlinks'].append({'path': entry.path, 'target': entry.readlink(), 'mode': mode})
+                manifest['symlinks'].append({'path': entry.path, 'target': entry.readlink(), 'mode': mode, 'uid': uid, 'gid': gid})
             elif cname in ('CharacterDeviceInode', 'BlockDeviceInode'):
                 manifest['devices'].append({
                     'path': entry.path,
                     'type': 'char' if cname == 'CharacterDeviceInode' else 'block',
                     'mode': mode,
+                    'uid': uid,
+                    'gid': gid,
                     'rdev': getattr(entry.inode, 'rdev', None),
                 })
             elif cname == 'FIFOInode':
-                manifest['fifos'].append({'path': entry.path, 'mode': mode})
+                manifest['fifos'].append({'path': entry.path, 'mode': mode, 'uid': uid, 'gid': gid})
             elif entry.is_file:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 data = entry.read_bytes()
                 target.write_bytes(data)
-                manifest['files'].append({'path': entry.path, 'size': len(data), 'mode': mode})
+                manifest['files'].append({'path': entry.path, 'size': len(data), 'mode': mode, 'uid': uid, 'gid': gid})
 
         manifest_path = out / 'manifest.json'
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding='utf-8')

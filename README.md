@@ -10,7 +10,11 @@ A deep, evidence-backed reverse-engineering study, security audit, zero-trust fi
 
 > [!IMPORTANT]
 > **Legal & Research Scope Notice**
-> All analysis and testing documented here were performed strictly on **personally owned, offline lab hardware** for defensive security hardening, interoperability, and educational research. **No proprietary firmware images, kernel modules, configuration backups, credentials, or vendor source files** are redistributed in this repository. The MIT license covers only the original code and documentation authored here. Only run these tools on equipment you legally own and are authorized to modify.
+> All analysis and testing documented here were performed strictly on **personally owned, offline lab hardware** for defensive security hardening, interoperability, and educational research. **No proprietary firmware images, kernel modules, configuration backups, or credentials** are redistributed in this repository. Only minimal Broadcom template glue is retained in [`webui/menu.html`](webui/menu.html) (the `<%ejGet(...)%>` `options` array required to invoke the router's onboard `createBcmMenu(options)`). The MIT license covers only the original code and documentation authored here. Only run these tools on equipment you legally own and are authorized to modify.
+
+> [!WARNING]
+> **Trusted LAN Only (Plaintext Stock Management Protocols)**
+> Stock Broadcom SDK `4.12L08` firmware serves HTTP Basic Auth (`80`), FTP (`21`), and Telnet (`23`) **without TLS/SSH**. Run `kasda_deploy.py` and `verify_router.py` **only over a direct, trusted Ethernet LAN connection** (Ports 1–3). Runtime `ebtables` rules block Wi-Fi clients from accessing those ports afterward.
 
 > [!NOTE]
 > **Transparent Human + AI-Assisted Workflow**
@@ -136,7 +140,7 @@ python tools/bcm_tag_inspector.py firmware.bin
 python tools/bcm_tag_inspector.py header_256b.bin --raw-tag
 
 # 2. Inspect or unpack Broadcom shsq / SQLZMA457 SquashFS 4.0 images on Windows/macOS/Linux
-#    (Requires: pip install PySquashfsImage)
+#    (Install optional dependency via: pip install -r requirements.txt)
 python tools/bcm_squashfs_unpacker.py --info rootfs_mtdblock0.bin
 python tools/bcm_squashfs_unpacker.py --extract rootfs_mtdblock0.bin ./out_rootfs
 ```
@@ -159,7 +163,7 @@ python tools/bcm_squashfs_unpacker.py --extract rootfs_mtdblock0.bin ./out_rootf
    ```bash
    python tools/verify_router.py
    ```
-4. Hard-refresh `http://192.168.10.1` (`Ctrl+F5`) to open the Light / OLED Dark Mode **Firewall Gateway** console ([`webui/`](webui/)) backed by [`lists/adblock_domains.txt`](lists/adblock_domains.txt) (`491` unique domains).
+4. Hard-refresh your router Web UI (`Ctrl+F5`, default `http://192.168.10.1`) to open the Light / OLED Dark Mode **Firewall Gateway** console ([`webui/`](webui/)) backed by [`lists/adblock_domains.txt`](lists/adblock_domains.txt) (`491` unique domains — see the file header for strict-profile entries such as Facebook/Tuya/Samsung/Netflix telemetry that you can comment out if needed).
 
 ---
 
@@ -169,9 +173,10 @@ python tools/bcm_squashfs_unpacker.py --extract rootfs_mtdblock0.bin ./out_rootf
 kasda-kw58283-bcm6318-re/
 ├── README.md
 ├── LICENSE                              # MIT License (original code & docs only)
+├── requirements.txt                     # Optional dependency (PySquashfsImage for unpacker)
 ├── .env.example                         # Parameter template (zero secrets)
 ├── docs/                                # 6 verified technical guides
-├── webui/                               # 10 original HTML/CSS enterprise console files
+├── webui/                               # 10 console UI files (menu.html retains stock <%ejGet%> array)
 ├── tools/
 │   ├── kasda_deploy.py                  # 5-phase idempotent hardener + clean-room menu patcher
 │   ├── kasda_deploy.bat                 # Windows launcher

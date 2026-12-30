@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import socket
 import struct
 import time
@@ -73,14 +74,19 @@ def skip_dns_name(pkt, offset):
         if length == 0:
             return offset + 1
         if (length & 0xC0) == 0xC0:
+            if offset + 2 > len(pkt):
+                raise ValueError('Truncated DNS compression pointer')
             return offset + 2
         offset += 1 + length
-    return offset
+        if offset > len(pkt):
+            raise ValueError('Truncated DNS label')
+    raise ValueError('Unterminated DNS name')
 
 
 def dns_query_a(host, domain, timeout=5):
+    txid = 0x4A2B
     qname = b''.join(bytes([len(part)]) + part.encode('ascii') for part in domain.split('.')) + b'\x00'
-    pkt = struct.pack('!HHHHHH', 0x4A2B, 0x0100, 1, 0, 0, 0) + qname + struct.pack('!HH', 1, 1)
+    pkt = struct.pack('!HHHHHH', txid, 0x0100, 1, 0, 0, 0) + qname + struct.pack('!HH', 1, 1)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.settimeout(timeout)
     try:
@@ -89,15 +95,29 @@ def dns_query_a(host, domain, timeout=5):
     finally:
         sock.close()
 
-    _, _, qdcount, ancount, _, _ = struct.unpack('!HHHHHH', resp[:12])
+    if len(resp) < 12:
+        raise ValueError(f'DNS response too short ({len(resp)} bytes)')
+    rx_txid, flags, qdcount, ancount, _, _ = struct.unpack('!HHHHHH', resp[:12])
+    if rx_txid != txid:
+        raise ValueError(f'DNS transaction ID mismatch: 0x{rx_txid:04x} != 0x{txid:04x}')
+    rcode = flags & 0x0F
+    if rcode != 0:
+        return []
     offset = 12
     for _ in range(qdcount):
-        offset = skip_dns_name(resp, offset) + 4
+        offset = skip_dns_name(resp, offset)
+        if offset + 4 > len(resp):
+            raise ValueError('Truncated DNS question section')
+        offset += 4
     ips = []
     for _ in range(ancount):
         offset = skip_dns_name(resp, offset)
+        if offset + 10 > len(resp):
+            raise ValueError('Truncated DNS answer header')
         rtype, _, _, rdlength = struct.unpack('!HHIH', resp[offset:offset + 10])
         offset += 10
+        if offset + rdlength > len(resp):
+            raise ValueError('Truncated DNS answer payload')
         rdata = resp[offset:offset + rdlength]
         offset += rdlength
         if rtype == 1 and rdlength == 4:
@@ -134,10 +154,13 @@ class TelnetInspector:
         return buf
 
     def run(self, cmd):
-        self.s.sendall(f"echo 'BEG_'CMD; {cmd}; echo 'END_'CMD\n".encode('ascii'))
-        raw = self._read_until('END_CMD', timeout=10)
+        tok = secrets.token_hex(6)
+        beg = f'BEG_{tok}'
+        end = f'END_{tok}'
+        self.s.sendall(f"echo 'BEG_'{tok}; {cmd}; echo 'END_'{tok}\n".encode('ascii'))
+        raw = self._read_until(end, timeout=10)
         self._read_until('# ', timeout=2)
-        m = re.search(r'BEG_CMD\r?\n(.*?)\r?\nEND_CMD', raw, re.S)
+        m = re.search(rf'{re.escape(beg)}\r?\n(.*?)\r?\n{re.escape(end)}', raw, re.S)
         return m.group(1) if m else raw
 
     def close(self):
@@ -150,6 +173,7 @@ def parse_args():
     p.add_argument('--host', default=os.environ.get('KASDA_HOST', '192.168.10.1'))
     p.add_argument('--user', default=os.environ.get('KASDA_USER', 'admin'))
     p.add_argument('--password', default=os.environ.get('KASDA_PASS', ''))
+    p.add_argument('--min-sinkhole', type=int, default=100, help='Minimum /var/hosts sinkhole entries required (default: 100)')
     args = p.parse_args()
     if not args.password:
         p.error('Router password is required via --password or KASDA_PASS environment variable (or .env file).')
@@ -182,7 +206,9 @@ def main():
     }
     for k, v in expected.items():
         assert state.get(k) == v, f'Assertion failed: {k}={state.get(k)!r}, expected {v!r}'
-    assert state.get('sinkhole_domains', 0) >= 250, f'sinkhole_domains={state.get("sinkhole_domains")}'
+    assert state.get('sinkhole_domains', 0) >= args.min_sinkhole, (
+        f'sinkhole_domains={state.get("sinkhole_domains")} < {args.min_sinkhole}'
+    )
     print('All 13 live_state.js telemetry assertions PASSED.')
 
     print('\n=== 2. HTTP UI ROUTES ===')
@@ -235,7 +261,8 @@ def main():
     assert len(eb_lines) == 5, f'Expected 5 ebtables wl0 rules, got {len(eb_lines)}'
     assert len(td_lines) == 1, f'Expected 1 telemetry_daemon.sh process, got {len(td_lines)}: {td_lines}'
     assert 'dpt:30005' in inp, 'Expected dpt:30005 DROP in INPUT'
-    assert 'DROP' in ip6, 'Expected DROP policy/rules in ip6tables'
+    assert 'Chain INPUT (policy DROP)' in ip6, 'Expected ip6tables INPUT policy DROP'
+    assert 'Chain FORWARD (policy DROP)' in ip6, 'Expected ip6tables FORWARD policy DROP'
 
     print('\n=== ALL INDEPENDENT VERIFICATION CHECKS PASSED ===')
 

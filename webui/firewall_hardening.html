@@ -156,7 +156,7 @@
               name: 'Clean nf_conntrack & NAT',
               layer: 'Kernel Module',
               pass: !!d.conntrack_loaded && !!d.nat_loaded,
-              desc: 'Auto-heals SquashFS block 0x40fcf4 corruption so stateful SPI & NAT PREROUTING work reliably'
+              desc: 'Supports optional fallback nf_conntrack.ko upload under tmpfs RAM pressure / -ENOMEM so stateful SPI & NAT PREROUTING stay active'
             },
             {
               name: 'Transparent Port 53 Hijack',

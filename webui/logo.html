@@ -162,16 +162,22 @@
         .then(function(r) { return r.json(); })
         .then(function(d) {
           var wanEl = document.getElementById('hdr-wan');
+          var wanIf = d.wan_if || 'eth3.1';
           if (d.wan_up && d.wan_ip && d.wan_ip !== '0.0.0.0') {
-            wanEl.textContent = d.wan_ip + ' (eth3.1)';
+            wanEl.textContent = d.wan_ip + ' (' + wanIf + ')';
           } else {
-            wanEl.textContent = 'Unplugged (eth3.1)';
+            wanEl.textContent = 'Unplugged (' + wanIf + ')';
           }
           document.getElementById('hdr-dns').textContent = d.dns_primary || 'Unconfigured';
           document.getElementById('hdr-sinkhole').textContent = (d.sinkhole_domains || 0) + ' domains';
 
           var stEl = document.getElementById('hdr-state');
-          var hardened = d.wifi_admin_blocked && d.ipv6_locked && d.fcache_disabled && d.conntrack_loaded && d.wifi_ap_isolate && (!d.tr69c_running || d.port_30005_blocked);
+          var hardened = d.wifi_admin_blocked && d.ipv6_locked && d.fcache_disabled &&
+                         d.conntrack_loaded && d.nat_loaded && d.wifi_ap_isolate &&
+                         d.wps_mode === 'disabled' && !d.wps_running &&
+                         !d.modem3g_running && !d.radvd_running &&
+                         (d.sinkhole_domains || 0) >= 100 &&
+                         (!d.tr69c_running || d.port_30005_blocked);
           if (hardened) {
             stEl.className = 'telemetry-val status-live';
             stEl.innerHTML = '<span class="status-dot dot-green"></span><span>Hardened SPI</span>';

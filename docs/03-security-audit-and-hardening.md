@@ -43,7 +43,7 @@ Because the router has a single read-only SquashFS rootfs partition and no writa
 | **Flash-Persistent (MDM + NVRAM)** | Static AdGuard DNS, `wlAPIsolation=1`, WPS disabled, `radvd`/`dhcp6s` disabled, `urlfilter` Exclude mode, 10 `Block_*` outgoing IP filter rules | **Active automatically** |
 | **Runtime RAM Overlay** | `nf_conntrack`/NAT stack (with optional fallback), `ebtables` `wl0` admin blocks, `INPUT` port `30005` drop, `FORWARD -I 1` DoT/DoH & subnet drops, Port `53` `REDIRECT`, `ip6tables` `DROP`, FlowCache disable, 491-domain `/var/hosts` sinkhole, `telemetry_daemon.sh`, `/webs` Enterprise UI | Restored in ~30s via `python tools/kasda_deploy.py` |
 
-*(Note: After deploying runtime hardening, Broadcom's `/bin/lld2d br0` link-layer discovery daemon may respawn on wireless reloads; all critical security controls above remain enforced.)*
+*(Note: After deploying runtime hardening, Broadcom's `/bin/lld2d br0` link-layer discovery daemon may respawn on wireless reloads; all critical security controls above remain enforced. Also note that stock SDK `4.12L08` management services — HTTP Basic Auth, FTP, and Telnet — are plaintext; run deployment and verification scripts only over a trusted Ethernet LAN connection on Ports 1–3.)*
 
 ---
 

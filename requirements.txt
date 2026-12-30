@@ -1,0 +1,3 @@
+# Optional third-party dependency required only by tools/bcm_squashfs_unpacker.py.
+# All other tools (kasda_deploy.py, verify_router.py, bcm_tag_inspector.py) use Python stdlib only.
+PySquashfsImage>=0.9.0

@@ -61,10 +61,11 @@ def parse_uint(raw):
 
 def parse_tag(tag):
     info = {name: cstr(tag[off:off + sz]) for name, off, sz in FIELDS}
-    info['imageCrc'] = struct.unpack('>I', tag[OFF_IMAGE_CRC:OFF_IMAGE_CRC + 4])[0]
-    info['rootfsCrc'] = struct.unpack('>I', tag[OFF_ROOTFS_CRC:OFF_ROOTFS_CRC + 4])[0]
-    info['kernelCrc'] = struct.unpack('>I', tag[OFF_KERNEL_CRC:OFF_KERNEL_CRC + 4])[0]
-    info['tagCrc'] = struct.unpack('>I', tag[OFF_TAG_CRC:OFF_TAG_CRC + 4])[0]
+    endian = '<I' if info['bigEndian'] == '0' else '>I'
+    info['imageCrc'] = struct.unpack(endian, tag[OFF_IMAGE_CRC:OFF_IMAGE_CRC + 4])[0]
+    info['rootfsCrc'] = struct.unpack(endian, tag[OFF_ROOTFS_CRC:OFF_ROOTFS_CRC + 4])[0]
+    info['kernelCrc'] = struct.unpack(endian, tag[OFF_KERNEL_CRC:OFF_KERNEL_CRC + 4])[0]
+    info['tagCrc'] = struct.unpack(endian, tag[OFF_TAG_CRC:OFF_TAG_CRC + 4])[0]
     info['_raw'] = {name: tag[off:off + sz] for name, off, sz in FIELDS}
     return info
 
@@ -104,13 +105,17 @@ def inspect_image(path, raw_tag=False):
     print('\n=== Structural & Offset Checks ===')
     # Detect -8 byte shifted sign_2 / chipId layout (e.g., 6-byte sign_2 puts chipId at 0x1E)
     shifted_chip = cstr(tag[0x1E:0x24]).strip()
+    chip_hex_ok = bool(info['chipId']) and all(c in '0123456789abcdefABCDEF' for c in info['chipId'])
     if (not info['chipId'].strip() and shifted_chip) or (
-        not info['sign_2'].startswith('ver.') and len(shifted_chip) == 4 and all(c in '0123456789abcdefABCDEF' for c in shifted_chip)
+        not chip_hex_ok
+        and not info['sign_2'].lower().startswith('ver')
+        and len(shifted_chip) == 4
+        and all(c in '0123456789abcdefABCDEF' for c in shifted_chip)
     ):
         msg = f"Shifted bcm_tag offsets detected: expected 'ver. ...' at 0x18 / chipId at 0x26, found {info['sign_2']!r} at 0x18 and {shifted_chip!r} at 0x1E (-8 bytes)"
         print(f'  [FAIL] {msg}')
         errors.append(msg)
-    elif info['chipId'] and not all(c in '0123456789abcdefABCDEF' for c in info['chipId']):
+    elif info['chipId'] and not chip_hex_ok:
         msg = f"Invalid hex chipId {info['chipId']!r} at 0x26 (possible shifted struct offsets)"
         print(f'  [FAIL] {msg}')
         errors.append(msg)
@@ -123,21 +128,20 @@ def inspect_image(path, raw_tag=False):
         errors.append(msg)
 
     total_len = parse_uint(info['_raw']['totalImageLen'])
+    cfe_addr = parse_uint(info['_raw']['cfeAddress'])
     cfe_len = parse_uint(info['_raw']['cfeLen'])
     rootfs_addr = parse_uint(info['_raw']['rootfsAddress'])
     rootfs_len = parse_uint(info['_raw']['rootfsLen'])
     kernel_addr = parse_uint(info['_raw']['kernelAddress'])
     kernel_len = parse_uint(info['_raw']['kernelLen'])
 
-    if rootfs_addr and 0xB8000000 <= rootfs_addr < 0xB9000000:
-        msg = f'rootfsAddress=0x{rootfs_addr:08x} uses 0xB8000000 physical base instead of 0xBFC00000 logical base'
-        print(f'  [FAIL] {msg}')
-        errors.append(msg)
-    elif rootfs_addr:
-        print(f'  [OK]   rootfsAddress=0x{rootfs_addr:08x} (mapped=0x{(rootfs_addr + 0xF8400000) & 0xFFFFFFFF:08x})')
-
-    if kernel_addr:
-        print(f'  [INFO] kernelAddress=0x{kernel_addr:08x} (mapped=0x{(kernel_addr + 0xF8400000) & 0xFFFFFFFF:08x})')
+    for label, addr in (('cfeAddress', cfe_addr), ('rootfsAddress', rootfs_addr), ('kernelAddress', kernel_addr)):
+        if addr and 0xB8000000 <= addr < 0xB9000000:
+            msg = f'{label}=0x{addr:08x} uses 0xB8000000 physical base instead of 0xBFC00000 logical base'
+            print(f'  [FAIL] {msg}')
+            errors.append(msg)
+        elif addr:
+            print(f'  [OK]   {label}=0x{addr:08x} (mapped=0x{(addr + 0xF8400000) & 0xFFFFFFFF:08x})')
 
     if rootfs_len > 0 and kernel_len == 0:
         msg = 'kernelLen is 0 while rootfsLen > 0 (missing Linux kernel / vmlinux.lzma partition)'
@@ -146,6 +150,13 @@ def inspect_image(path, raw_tag=False):
 
     if total_len == 0 and not raw_tag:
         msg = 'totalImageLen at 0x3E parsed as 0 (check struct offset alignment)'
+        print(f'  [FAIL] {msg}')
+        errors.append(msg)
+    elif total_len > 0 and (cfe_len + rootfs_len + kernel_len) != total_len:
+        msg = (
+            f'Length mismatch: cfeLen({cfe_len:,}) + rootfsLen({rootfs_len:,}) + '
+            f'kernelLen({kernel_len:,}) = {cfe_len + rootfs_len + kernel_len:,} != totalImageLen({total_len:,})'
+        )
         print(f'  [FAIL] {msg}')
         errors.append(msg)
 
