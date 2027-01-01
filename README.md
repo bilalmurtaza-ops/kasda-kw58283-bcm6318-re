@@ -18,7 +18,7 @@ A deep, evidence-backed reverse-engineering study, security audit, zero-trust fi
 
 > [!NOTE]
 > **Transparent Human + AI-Assisted Workflow**
-> This research was executed through **human-directed, AI-assisted reverse engineering** using local-only analysis tools (`REA`, Capstone, and Python 3). Every claim, memory address, struct offset, and script in this repository is grounded in **empirical verification against the live hardware and extracted MIPS32 binaries**. See [`docs/06-methodology-and-ai-workflow.md`](docs/06-methodology-and-ai-workflow.md) for a candid case study on how direct disassembly caught **three fatal defects** in an earlier AI-generated firmware image before a single byte was flashed.
+> This research was executed through **human-directed, AI-assisted reverse engineering** using local-only analysis tools (Capstone and Python 3). Every claim, memory address, struct offset, and script in this repository is grounded in **empirical verification against the live hardware and extracted MIPS32 binaries**. See [`docs/06-methodology-and-ai-workflow.md`](docs/06-methodology-and-ai-workflow.md) for a candid case study on how direct disassembly caught **three fatal defects** in an earlier AI-generated firmware image before a single byte was flashed.
 
 ---
 
